@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Present Sir | Elite Fleet</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3448/3448339.png">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.5.1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+</head>
+
+<body>
+
+    <div id="login-overlay"
+        style="position:fixed; inset:0; z-index:5000; background:white; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+        <div
+            style="width:70px; height:70px; background:var(--primary); border-radius:22px; display:flex; align-items:center; justify-content:center; color:white; margin-bottom:24px; box-shadow: 0 20px 40px rgba(37, 99, 235, 0.3);">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <rect x="4" y="6" width="16" height="12" rx="2" />
+                <path d="M4 14h16M8 18v2M16 18v2" />
+            </svg>
+        </div>
+        <h1 style="font-weight: 800; font-size: 32px; letter-spacing: -1px; margin: 0;">Present Sir</h1>
+        <p style="color: #64748b; font-weight: 500; margin-top: 8px;">Elite Fleet Tracking</p>
+        <div id="g_id_onload" data-client_id="730985941244-spkl7alfq1pa9cfmpivb36f8t283nlus.apps.googleusercontent.com"
+            data-callback="handleGoogleLogin" data-auto_select="true"></div>
+        <div class="g_id_signin" data-type="standard" data-shape="pill" data-theme="filled_blue" data-size="large"
+            style="margin-top:30px"></div>
+    </div>
+
+    <header>
+        <div style="display:flex; align-items:center; gap:12px">
+            <div id="user-avatar"
+                style="background:var(--primary); width:36px; height:36px; border-radius:10px; overflow:hidden;"></div>
+            <div>
+                <div id="nav-title" style="font-weight:800; font-size:16px; transition: 0.2s;">Present Sir</div>
+                <div id="nav-subtitle" style="font-size:9px; font-weight:600; color:#64748b">Dev by <span
+                        style="color:var(--primary)">Ranjit</span></div>
+            </div>
+        </div>
+        <div style="background:#0f172a; color:white; padding:8px 14px; border-radius:12px; text-align:center">
+            <span id="speed-val" style="font-weight:900; font-size:18px">0</span>
+            <small style="font-size:8px; font-weight:800; display:block; opacity:0.6">KM/H</small>
+        </div>
+    </header>
+
+    <div id="map" style="position:absolute; inset:0;"></div>
+
+    <button id="shareBtn" class="fab fab-heart" onclick="sendLocationToggle()">
+        <svg width="28" height="28" fill="currentColor" viewBox="0 0 24 24">
+            <path
+                d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+        </svg>
+    </button>
+    <button class="fab fab-drop" onclick="dropFootprint()" title="Drop Footprint">👣</button>
+    <button class="fab fab-menu" onclick="toggleSheet(true)"><svg width="24" height="24" fill="none"
+            stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+        </svg></button>
+    <button class="fab fab-loc" onclick="centerMap()"><svg width="24" height="24" fill="none" stroke="currentColor"
+            stroke-width="3" viewBox="0 0 24 24">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+            <circle cx="12" cy="10" r="3" />
+        </svg></button>
+
+    <div id="sheet" class="sheet">
+        <div class="sheet-header-sticky">
+            <div style="display:flex; justify-content:space-between; align-items:center">
+                <h2 style="margin:0; font-weight:800; font-size:24px; letter-spacing:-0.5px">Routes</h2>
+                <button onclick="toggleSheet(false)"
+                    style="border:none; background:#f1f5f9; padding:10px 18px; border-radius:14px; font-weight:800; color:#475569; cursor:pointer">Hide</button>
+            </div>
+            <input type="text" id="search" placeholder="Quick find bus..." onkeyup="renderRoutes(this.value)">
+        </div>
+
+        <div id="routesList"></div>
+
+        <div class="sheet-footer-sticky">
+            <a href="#" class="download-btn">Get the Mobile App</a>
+            <button class="signout-btn" onclick="signOut()">Log Out</button>
+        </div>
+    </div>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('SW Registered'))
+                    .catch(err => console.log('SW Failed', err));
+            });
+        }
+    </script>
+    <script src="script.js"></script>
+</body>
+
+</html>
